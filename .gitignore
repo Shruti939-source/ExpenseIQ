@@ -22,3 +22,6 @@ flutter_app/build/
 
 # Node
 node_modules/
+
+# Netlify
+.netlify/

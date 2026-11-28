@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <title>ExpenseIQ — AI Personal Expense Tracker</title>
+
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/icon.svg" alt="ExpenseIQ logo" class="brand-logo" />
+        <div class="brand-title">Expense<span>IQ</span></div>
+      </div>
+
+      <button class="nav-btn active" data-view="dashboard"><i class="fas fa-house"></i> Home</button>
+      <button class="nav-btn" data-view="entry"><i class="fas fa-plus-circle"></i> Add Expense</button>
+      <button class="nav-btn" data-view="reports"><i class="fas fa-chart-pie"></i> Reports</button>
+      <button class="nav-btn" data-view="search"><i class="fas fa-search"></i> Search</button>
+      <button class="nav-btn" data-view="insights"><i class="fas fa-lightbulb"></i> AI Insights</button>
+      <button class="nav-btn" data-view="budgets"><i class="fas fa-wallet"></i> Budgets</button>
+      <button class="nav-btn" data-view="settings"><i class="fas fa-gear"></i> Settings</button>
+
+      <div class="sidebar-footer">
+        <div id="ai-status-pill" class="status-pill local">
+          <i class="fas fa-microchip"></i> <span>Offline Rules Engine</span>
+        </div>
+        <div class="status-pill" style="font-weight:600;">
+          <i class="fas fa-shield-halved"></i> <span>On-Device Private DB</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main-area">
+      <div class="topbar">
+        <div class="topbar-title">
+          <h1 id="page-title">Dashboard</h1>
+          <p id="page-subtitle">Your private expenses stay on this device</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-outline btn-sm" id="btn-install-pwa" style="display:none;">
+            <i class="fas fa-download"></i> Install App
+          </button>
+          <button class="btn btn-primary btn-sm" data-goto="entry">
+            <i class="fas fa-plus"></i> Log Expense
+          </button>
+        </div>
+      </div>
+
+      <!-- Notification Permission Banner -->
+      <div class="banner-card" id="notif-banner" style="display:none;">
+        <div class="banner-text">
+          <h3><i class="fas fa-bell" style="color:var(--emerald-500);"></i> Enable Budget & Expense Notifications</h3>
+          <p>Get real browser alerts when you reach 75%, 90%, or 100% of any monthly budget.</p>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-primary btn-sm" id="btn-enable-notif">Allow Notifications</button>
+          <button class="btn btn-outline btn-sm" id="btn-dismiss-notif">Later</button>
+        </div>
+      </div>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="metrics-grid">
+          <div class="metric-card hero">
+            <div class="metric-label">This Month</div>
+            <div class="metric-value" id="dash-month">₹0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Today</div>
+            <div class="metric-value" id="dash-today">₹0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Last 7 Days</div>
+            <div class="metric-value" id="dash-week">₹0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Transactions</div>
+            <div class="metric-value" id="dash-count">0</div>
+          </div>
+        </div>
+
+        <div class="input-methods">
+          <button class="method-card" id="quick-manual">
+            <div class="method-icon"><i class="fas fa-pen-to-square"></i></div>
+            <div><strong>Manual Entry</strong><span>Type items &amp; amounts</span></div>
+          </button>
+          <button class="method-card" id="quick-sms">
+            <div class="method-icon"><i class="fas fa-comment-sms"></i></div>
+            <div><strong>Paste Bank SMS</strong><span>Parse UPI / card alerts</span></div>
+          </button>
+          <button class="method-card" id="quick-ocr">
+            <div class="method-icon"><i class="fas fa-camera"></i></div>
+            <div><strong>Scan Receipt</strong><span>Camera / photo OCR</span></div>
+          </button>
+          <button class="method-card" id="quick-csv">
+            <div class="method-icon"><i class="fas fa-file-csv"></i></div>
+            <div><strong>Import CSV</strong><span>Bank statement upload</span></div>
+          </button>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Active Budgets</div>
+              <button class="link-btn" data-goto="budgets">Manage all</button>
+            </div>
+            <div class="budget-list" id="dash-budgets"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Recent Transactions</div>
+              <span style="font-size:12px; color:var(--text-muted);">Tap any item to inspect/edit</span>
+            </div>
+            <div class="tx-list" id="dash-transactions"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: EXPENSE ENTRY (Manual + SMS Paste + Receipt Camera + CSV) -->
+      <section class="view" id="view-entry">
+        <div class="two-col">
+          <div>
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-comment-sms" style="color:var(--emerald-500);"></i> Parse Bank / UPI SMS</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sms-sender">Sender ID (optional)</label>
+                <input type="text" id="sms-sender" class="form-control" placeholder="e.g. AD-HDFCBK, VM-SBIINB" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sms-body">Paste Transaction SMS</label>
+                <textarea id="sms-body" class="form-control" placeholder="Paste your bank debit / UPI / card alert SMS here..."></textarea>
+              </div>
+              <button class="btn btn-outline" id="btn-parse-sms" style="width:100%;">
+                <i class="fas fa-wand-magic-sparkles"></i> Extract Details into Form
+              </button>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-camera" style="color:var(--emerald-500);"></i> Scan Real Receipt Photo</div>
+              </div>
+              <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+                Upload or snap a photo of a bill/receipt. Uses your Gemini API key from Settings to extract items and prices.
+              </p>
+              <input type="file" id="receipt-file-input" accept="image/*" capture="environment" style="display:none;" />
+              <button class="btn btn-outline" id="btn-scan-receipt" style="width:100%;">
+                <i class="fas fa-camera"></i> Choose / Take Receipt Photo
+              </button>
+              <div id="ocr-status" style="font-size:12px; color:var(--text-muted); margin-top:8px;"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-file-csv" style="color:var(--emerald-500);"></i> Import Bank CSV</div>
+              </div>
+              <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+                Upload a CSV containing <code>date</code>, <code>merchant</code>/<code>description</code>, and <code>amount</code>/<code>debit</code> columns.
+              </p>
+              <input type="file" id="csv-file-input" accept=".csv,text/csv" style="display:none;" />
+              <button class="btn btn-outline" id="btn-import-csv" style="width:100%;">
+                <i class="fas fa-upload"></i> Select Bank CSV File
+              </button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Transaction Details</div>
+              <button class="link-btn" id="btn-reset-form">Clear Form</button>
+            </div>
+            <form id="expense-form">
+              <div class="form-group">
+                <label class="form-label" for="form-merchant">Merchant / Payee</label>
+                <input type="text" id="form-merchant" class="form-control" required placeholder="e.g. DMART, ZOMATO" />
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="form-amount">Total Amount</label>
+                  <input type="number" step="0.01" min="0.01" id="form-amount" class="form-control" required placeholder="850" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="form-payment">Payment Mode</label>
+                  <select id="form-payment" class="form-control">
+                    <option value="UPI">UPI</option>
+                    <option value="Card">Card</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Wallet">Wallet</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="form-bank">Bank / Account</label>
+                  <input type="text" id="form-bank" class="form-control" placeholder="e.g. HDFC Bank, Cash" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="form-date">Date</label>
+                  <input type="date" id="form-date" class="form-control" required />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="form-items">What did you buy? (one item per line or comma-separated)</label>
+                <textarea id="form-items" class="form-control" placeholder="Tea&#10;Sugar 120&#10;Cappuccino x2 Rs 240"></textarea>
+                <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">
+                  Items are automatically split &amp; categorized on save (Gemini AI if key set, else local rules).
+                </div>
+              </div>
+
+              <input type="hidden" id="form-source" value="Manual" />
+              <button type="submit" class="btn btn-primary" id="btn-save-expense" style="width:100%;">
+                <i class="fas fa-check-circle"></i> Save Expense
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: REPORTS -->
+      <section class="view" id="view-reports">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Analytics Period</div>
+            <select id="reports-period" class="form-control" style="width:180px;">
+              <option value="month">This Month</option>
+              <option value="3months">Last 3 Months</option>
+              <option value="all">All Time</option>
+            </select>
+          </div>
+          <div class="charts-grid">
+            <div class="panel" style="margin:0;">
+              <div class="panel-header"><div class="panel-title">Category Share</div></div>
+              <div class="chart-wrap"><canvas id="chart-categories"></canvas></div>
+            </div>
+            <div class="panel" style="margin:0;">
+              <div class="panel-header"><div class="panel-title">Payment Modes</div></div>
+              <div class="chart-wrap"><canvas id="chart-payments"></canvas></div>
+            </div>
+            <div class="panel chart-wrap wide" style="height:290px; margin:0;">
+              <div class="panel-header"><div class="panel-title">6-Month Spending Trend</div></div>
+              <div style="height:220px;"><canvas id="chart-trend"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: SEARCH -->
+      <section class="view" id="view-search">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Natural Language Expense Search</div>
+            <span id="search-mode-badge" style="font-size:11px; color:var(--text-muted);"></span>
+          </div>
+          <div style="display:flex; gap:10px; margin-bottom:14px;">
+            <input type="text" id="search-input" class="form-control" placeholder='Try: "groceries this month", "Amazon above 500", "UPI dining"' />
+            <button class="btn btn-primary" id="btn-search"><i class="fas fa-search"></i> Search</button>
+          </div>
+          <div id="search-filters-summary" style="font-size:12px; color:var(--text-muted); margin-bottom:12px;"></div>
+          <div class="tx-list" id="search-results"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: INSIGHTS -->
+      <section class="view" id="view-insights">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Spending Observations</div>
+            <button class="btn btn-outline btn-sm" id="btn-refresh-insights"><i class="fas fa-rotate"></i> Refresh</button>
+          </div>
+          <div id="insights-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">Key Statistics</div></div>
+          <div class="stats-grid" id="insights-stats"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: BUDGETS -->
+      <section class="view" id="view-budgets">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Monthly Category Budgets</div>
+          </div>
+          <div style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+            <select id="new-budget-cat" class="form-control" style="max-width:240px;"></select>
+            <input type="number" id="new-budget-limit" class="form-control" style="max-width:160px;" placeholder="Monthly limit" />
+            <button class="btn btn-primary btn-sm" id="btn-add-budget">Set / Add Budget</button>
+          </div>
+          <div class="budget-list" id="budgets-manager-list"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: SETTINGS -->
+      <section class="view" id="view-settings">
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Your Gemini API Key (Stored Only on This Device)</div></div>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
+              Each user supplies their own Gemini API key. It stays in your browser's IndexedDB and is sent over HTTPS only when your browser requests AI categorization, OCR, or insights. Without a key, the offline rules engine still works for categorization, search, and insights.
+            </p>
+            <div class="form-group">
+              <label class="form-label" for="sett-api-key">Gemini API Key</label>
+              <input type="password" id="sett-api-key" class="form-control" placeholder="AIza..." />
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="btn-save-key"><i class="fas fa-check"></i> Save &amp; Verify Key</button>
+              <button class="btn btn-outline btn-sm" id="btn-clear-key">Remove Key</button>
+            </div>
+            <div id="key-verify-status" style="font-size:12px; margin-top:10px;"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Preferences &amp; Notifications</div></div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="sett-currency">Currency</label>
+                <select id="sett-currency" class="form-control">
+                  <option value="₹">₹ (INR)</option>
+                  <option value="$">$ (USD)</option>
+                  <option value="€">€ (EUR)</option>
+                  <option value="£">£ (GBP)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sett-theme">Theme</label>
+                <select id="sett-theme" class="form-control">
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sett-income">Monthly Income (for savings estimate)</label>
+              <input type="number" id="sett-income" class="form-control" min="0" step="100" />
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+              <button class="btn btn-outline btn-sm" id="btn-test-notif"><i class="fas fa-bell"></i> Test Browser Notification</button>
+              <span id="notif-perm-label" style="font-size:12px; color:var(--text-muted); align-self:center;"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">Data Backup, Export &amp; Reset</div></div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="btn-export-csv"><i class="fas fa-file-csv"></i> Export CSV</button>
+            <button class="btn btn-outline btn-sm" id="btn-export-json"><i class="fas fa-download"></i> Backup JSON</button>
+            <input type="file" id="json-import-input" accept="application/json,.json" style="display:none;" />
+            <button class="btn btn-outline btn-sm" id="btn-import-json"><i class="fas fa-upload"></i> Restore JSON</button>
+            <button class="btn btn-danger btn-sm" id="btn-clear-data"><i class="fas fa-trash"></i> Clear All Local Data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav">
+    <button class="mobile-nav-btn active" data-view="dashboard"><i class="fas fa-house"></i>Home</button>
+    <button class="mobile-nav-btn" data-view="entry"><i class="fas fa-plus-circle"></i>Add</button>
+    <button class="mobile-nav-btn" data-view="reports"><i class="fas fa-chart-pie"></i>Reports</button>
+    <button class="mobile-nav-btn" data-view="search"><i class="fas fa-search"></i>Search</button>
+    <button class="mobile-nav-btn" data-view="insights"><i class="fas fa-lightbulb"></i>Insights</button>
+    <button class="mobile-nav-btn" data-view="settings"><i class="fas fa-gear"></i>Settings</button>
+  </nav>
+
+  <!-- Transaction Detail / Edit Modal -->
+  <div class="modal-backdrop" id="tx-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="panel-title">Transaction Details</div>
+        <button class="btn btn-outline btn-sm" id="btn-close-modal"><i class="fas fa-xmark"></i></button>
+      </div>
+      <form id="tx-edit-form">
+        <input type="hidden" id="edit-tx-id" />
+        <div class="form-group">
+          <label class="form-label" for="edit-merchant">Merchant</label>
+          <input type="text" id="edit-merchant" class="form-control" required />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="edit-amount">Amount</label>
+            <input type="number" step="0.01" id="edit-amount" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-payment">Payment Mode</label>
+            <select id="edit-payment" class="form-control">
+              <option value="UPI">UPI</option>
+              <option value="Card">Card</option>
+              <option value="Cash">Cash</option>
+              <option value="Wallet">Wallet</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="edit-bank">Bank</label>
+            <input type="text" id="edit-bank" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-date">Date</label>
+            <input type="date" id="edit-date" class="form-control" required />
+          </div>
+        </div>
+
+        <div class="panel-header" style="margin-top:6px;">
+          <span class="form-label" style="margin:0;">Items Breakdown</span>
+          <button type="button" class="link-btn" id="btn-add-edit-item">+ Add Item</button>
+        </div>
+        <div id="edit-items-container"></div>
+
+        <div style="display:flex; justify-content:space-between; gap:10px; margin-top:16px;">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-tx"><i class="fas fa-trash"></i> Delete</button>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "ExpenseIQ — AI Personal Expense Tracker",
+  "short_name": "ExpenseIQ",
+  "description": "Private, per-device AI expense tracker with receipt OCR, bank SMS parsing, budgets, and insights.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "expense-iq-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:functions": "node --test netlify/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@netlify/functions": "^3.1.0"
+  }
+}
